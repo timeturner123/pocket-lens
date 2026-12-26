@@ -1,0 +1,21 @@
+name: Pocket Lens unsigned iPhone build
+on:
+  push:
+    branches: [mobile-v0.1]
+    paths: [ios/build.sh, .github/workflows/mobile.yml]
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pocket-Lens-Mobile-0.1
+          path: Pocket-Lens-Mobile-0.1.ipa
+          if-no-files-found: error
