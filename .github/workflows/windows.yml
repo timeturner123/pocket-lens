@@ -1,0 +1,51 @@
+name: Pocket Lens Windows 1.1
+on:
+  push:
+    branches: [windows-v1.1]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check packaging tools
+        shell: pwsh
+        run: |
+          node --version
+          npm view electron@latest version
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build and test the Windows installer
+        if: hashFiles('build.ps1') != ''
+        shell: pwsh
+        run: ./build.ps1
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('build.ps1') != ''
+        with:
+          name: windows-verified
+          path: dist/*
+          if-no-files-found: error
+  draft:
+    needs: build
+    if: contains(github.event.head_commit.message, '[draft]')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-verified
+          path: dist
+      - name: Stage a draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create v1.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Pocket Lens v1.1.0 — Easy Install" --notes-file notes.md PocketLensSetup.exe Pocket-Lens-update.json SHA256SUMS.txt
